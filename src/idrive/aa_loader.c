@@ -8,8 +8,9 @@
  *   1. loads nothing when a USB stick with disable_aacp.txt is in the car (below), or NbtAndroidAutoRT/disabled is there;
  *   2. takes the selected slot when it is valid, else the other one when that is valid, else nothing. Valid: the real
  *      plugin is there and the slot has no "unproven" mark. The mark is set here before the real plugin is loaded and
- *      removed by it after 2 minutes of running (and by nbt_reset before a reboot of ours), so a slot whose start
- *      crashed iDrive or the head unit once is not started again (user 2026-12-06: "if it crashes, it is broken"). The
+ *      removed by it after 2 minutes of running or when iDrive stops it in order before that (destroy(), #130), and
+ *      by nbt_reset before a reboot of ours, so a slot whose start crashed iDrive or the head unit once is not started
+ *      again (user 2026-12-06: "if it crashes, it is broken"). The
  *      installer sets it while it writes a slot, so a slot left half written is not started either. A fallback does
  *      not change the slot file: About shows it, and choosing a slot (About, the installer) clears its mark;
  *   3. links /fs/ram3/nbt-aa-slot to the slot (a process manager link, in RAM, as boot.sh's link for natp), which the

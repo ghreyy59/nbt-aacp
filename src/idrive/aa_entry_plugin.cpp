@@ -487,6 +487,19 @@ void* provenThread(void*) {
     plog("slot ran 2 minutes, its mark removed",unlink(mark)==0?1:0);
     return 0;
 }
+// destroy() before the 2 minutes (#130): iDrive stopped the plugin in order, which is no crash, so the mark goes as
+// after 2 minutes. destroy() sets g_stopping, which ends provenThread without removing the mark; until this, every
+// orderly stop in the first 2 minutes marked the running slot, two of them marked both slots, and the loader then
+// started nothing any more. A crash of HmiMain3D or a reset of the head unit never reaches destroy(): the mark stays.
+// A mark newer than this start is the installer's, as above: it stays.
+void slotProvenAtStop() {
+    if(!g_slot)return;
+    char mark[160];slotPath(kSlotMark,mark,sizeof(mark));
+    struct stat st;
+    if(stat(mark,&st)!=0)return;                                   // gone already (2 minutes ran, or nbt_reset)
+    if(st.st_mtime>g_startTime+5){plog("destroy(): the slot's mark is newer (an install): kept",0);return;}
+    plog("destroy(): an orderly stop, the slot's mark removed",unlink(mark)==0?1:0);
+}
 long now_s() { struct timespec t; clock_gettime(CLOCK_MONOTONIC,&t); return (long)t.tv_sec; }
 long long now_ms() { struct timespec t; clock_gettime(CLOCK_MONOTONIC,&t); return (long long)t.tv_sec*1000+t.tv_nsec/1000000; }
 // small diagnostic log (car 2026-11-07: after a while MENU no longer left Android Auto); bounded to 64 KB
@@ -3035,6 +3048,7 @@ void destroy(bmw::IPluginApp* p) {
     if(!created)return;
     plog("destroy()",0);
     g_stopping=1;
+    slotProvenAtStop();
     entry.stopping=true;
     oeRestoreVtables();
     touch(kHidden);

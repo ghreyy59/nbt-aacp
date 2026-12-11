@@ -220,6 +220,26 @@ bool slotHas(char slot,const char* name) {
     char p[160];snprintf(p,sizeof(p),"%sslot-%c/%s",kPkgDir,slot,name);
     return access(p,F_OK)==0;
 }
+// "proven" names the real plugin it proved: "<size> <mtime>\n" of the slot's libNbtAndroidAutoMain.so, so a plugin
+// copied into the slot other than by the installer (which removes "proven") is checked again. An empty "proven" is
+// from 2026.12.11, before the stamp: still proven. aa_loader.c reads it the same way; both must agree, or the loader
+// sets a mark that nothing here removes.
+bool provenStamp(char slot,char* out,size_t size) {
+    char p[160];snprintf(p,sizeof(p),"%sslot-%c/%s",kPkgDir,slot,kSlotMain);
+    struct stat st;
+    if(stat(p,&st)!=0)return false;
+    snprintf(out,size,"%lu %lu\n",(unsigned long)st.st_size,(unsigned long)st.st_mtime);
+    return true;
+}
+bool slotProven(char slot) {
+    char p[160];snprintf(p,sizeof(p),"%sslot-%c/%s",kPkgDir,slot,kSlotProven);
+    char got[48]={0},want[48];
+    const int fd=open(p,O_RDONLY);
+    if(fd<0)return false;
+    const int n=read(fd,got,sizeof(got)-1);close(fd);
+    if(n==0)return true;
+    return n>0&&provenStamp(slot,want,sizeof(want))&&strcmp(got,want)==0;
+}
 // the slot file: the one the loader starts ("a" / "b", a when missing or unreadable, as aa_loader.c reads it)
 char slotSelected() {
     char p[160];snprintf(p,sizeof(p),"%sslot",kPkgDir);
@@ -519,7 +539,15 @@ void* provenThread(void*) {
         return 0;
     }
     const int removed=unlink(mark)==0?1:0;
-    char proven[160];slotPath(kSlotProven,proven,sizeof(proven));touch(proven);
+    char proven[160],stamp[48],tmp[168];slotPath(kSlotProven,proven,sizeof(proven));
+    if(provenStamp(g_slot,stamp,sizeof(stamp))){   // the stamp of the plugin that ran (slotProven), in one step
+        snprintf(tmp,sizeof(tmp),"%s.tmp",proven);
+        const int fd=open(tmp,O_WRONLY|O_CREAT|O_TRUNC,0644);
+        const int n=(int)strlen(stamp);
+        bool ok=false;
+        if(fd>=0){ok=write(fd,stamp,(size_t)n)==n;close(fd);}
+        if(ok)rename(tmp,proven); else unlink(tmp);
+    }
     plog("slot ran 2 minutes: proven, its mark removed",removed);
     const long shown=mono_s()+10;
     noticeSet("validated",shown);
@@ -2995,7 +3023,7 @@ bmw::IPluginApp* create(bmw::IDispatcher& d,const char* name,const bmw::Bundle& 
     unlink(kHmiDown);
     slotFind();
     bool serviceStarted=false;
-    g_slotProven=g_slot&&slotHas(g_slot,kSlotProven);   // looked at once; a proven slot: no check, no notice
+    g_slotProven=g_slot&&slotProven(g_slot);   // looked at once; a proven slot: no check, no notice
     // First boot of an unproven version: hold plugin load for 20 s (keeping BMW's splash screen up) while boot.sh
     // and native_service start in the background, so MARKER HMIReady has already fired when iDrive appears and the
     // stability notice comes up right away instead of ~25 s later. Proven versions never wait here.

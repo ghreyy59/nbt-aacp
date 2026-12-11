@@ -13,9 +13,11 @@
  *      Only until the slot has run 2 minutes once (user 2026-12-11): then the real plugin leaves the file "proven" in
  *      the slot, and the mark is no longer set here, so a later start cut short (the head unit woken by a door and
  *      asleep again within 2 minutes, car 2026-12-10: the slot taken for broken, the menu entry gone) is no crash.
- *      The installer sets the mark while it writes a slot, so a slot left half written is not started either, and
- *      removes "proven": a new version proves itself again. A fallback does not change the slot file: About shows it,
- *      and choosing a slot (About, the installer) clears its mark;
+ *      "proven" holds "<size> <mtime>" of the real plugin it proved (an empty one, from 2026.12.11: proven), so a
+ *      plugin copied into the slot by other means is checked again; aa_entry_plugin.cpp's slotProven() reads it the
+ *      same way. The installer sets the mark while it writes a slot, so a slot left half written is not started
+ *      either, and removes "proven": a new version proves itself again. A fallback does not change the slot file:
+ *      About shows it, and choosing a slot (About, the installer) clears its mark;
  *   3. links /fs/ram3/nbt-aa-slot to the slot (a process manager link, in RAM, as boot.sh's link for natp), which the
  *      manifest's XML, texts and images paths go through: BMW's PluginApp reads them in the real plugin's create();
  *   4. writes /fs/ram3/nbt-aa-slot-info (running=, selected=) for the installer and nbt_reset;
@@ -37,6 +39,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <dlfcn.h>
+#include <sys/stat.h>
 #include <sys/pathmgr.h>
 
 #define RT "/var/opt/hmi/data/rw/NbtAndroidAutoRT/"
@@ -90,6 +93,35 @@ static void writeFile(const char *path, const char *data)
     close(fd);
     if (ok) rename(tmp, path); else unlink(tmp);
 }
+/* decimal, no library (unsigned long: no 64-bit division, which would need libgcc) */
+static char *putNum(char *d, unsigned long n)
+{
+    char t[24];
+    int i = 0;
+    do { t[i++] = (char)('0' + n % 10); n /= 10; } while (n);
+    while (i) *d++ = t[--i];
+    *d = 0;
+    return d;
+}
+static int same(const char *a, const char *b) { while (*a && *a == *b) ++a, ++b; return *a == *b; }
+/* as aa_entry_plugin.cpp's slotProven(): "proven" names this real plugin ("<size> <mtime>\n"), or is empty */
+static int proven(char slot)
+{
+    char p[128], got[48], want[48], *w;
+    struct stat st;
+    int n;
+    slotPath(p, slot, PROVEN);
+    n = readSmall(p, got, sizeof(got));
+    if (n < 0) return 0;
+    if (n == 0) return 1;
+    slotPath(p, slot, MAIN);
+    if (stat(p, &st) != 0) return 0;
+    w = putNum(want, (unsigned long)st.st_size);
+    *w++ = ' ';
+    w = putNum(w, (unsigned long)st.st_mtime);
+    put(w, "\n");
+    return same(got, want);
+}
 static char other(char slot) { return slot == 'a' ? 'b' : 'a'; }
 static char selected(void)
 {
@@ -133,8 +165,7 @@ static void *create(void *dispatcher, const char *name, const void *parameters, 
     path[length(path) - 1] = 0;                                            /* the folder, without its slash */
     pathmgr_unlink(LINK);
     if (pathmgr_symlink(path, LINK) != 0) return 0;
-    slotPath(path, run, PROVEN);
-    if (!exists(path)) { slotPath(path, run, MARK); touch(path); }        /* removed by the real plugin after 2 min */
+    if (!proven(run)) { slotPath(path, run, MARK); touch(path); }         /* removed by the real plugin after 2 min */
     slotPath(path, run, MAIN);
     library = dlopen(path, RTLD_NOW | RTLD_LOCAL);
     if (!library) return 0;                                                /* the mark stays: the other slot next time */

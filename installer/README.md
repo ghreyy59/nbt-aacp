@@ -43,7 +43,8 @@ not started again: the other slot is started instead, or nothing when that one i
 it. Choosing a slot again (About, installing into it) gives it another try. Reboots through the page, the installer
 and `nbt_reset` do not count; resetting the head unit by hand within 2 minutes of iDrive's start does. Once a slot has
 run 2 minutes, this check is over for that version: later short starts (the car woken by a door and asleep again)
-do not count. Installing into the slot starts the check again.
+do not count. Installing into the slot starts the check again, and so does a plugin file copied into it by other
+means ("proven" holds the size and time of the plugin file it proved).
 
 If iDrive does not come up properly, a **USB stick** (FAT32) switches this project off without a laptop: put a file
 named `disable_aacp.txt` at its root (its content does not matter; Windows Explorer, when it hides extensions, shows it

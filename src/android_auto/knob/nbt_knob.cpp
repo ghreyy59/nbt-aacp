@@ -410,26 +410,30 @@ bool g_wePaused = false;        // the last pause came from us (resume only then
 long long g_auxLeftMs = -100000; // when onSource paused on source leave (under g_auxMx)
 pthread_mutex_t g_auxMx = PTHREAD_MUTEX_INITIALIZER;
 
-bool sessionRunning() {
-    char buf[160];
-    FILE* f = fopen("/fs/ram3/nbt-aa-state", "r");
-    if (!f) return false;
-    const size_t n = fread(buf, 1, sizeof(buf) - 1, f);
-    fclose(f);
-    buf[n] = 0;
-    return strstr(buf, "state=running") != 0;
+// native_service's state file, read at most once per 20 ms (one main loop pass): its ~40 callers, on the main loop and
+// the MOST / controller threads, opened it 100-160 times a second, each an open + read + close on /fs/ram3
+// (native_service rewrites it about once a second)
+bool stateHas(const char* what) {
+    static pthread_mutex_t mx = PTHREAD_MUTEX_INITIALIZER;
+    static char buf[160];
+    static long long readMs = -1000;
+    pthread_mutex_lock(&mx);
+    const long long now = nowMs();
+    if (now - readMs >= 20) {
+        readMs = now;
+        size_t n = 0;
+        if (FILE* f = fopen("/fs/ram3/nbt-aa-state", "r")) { n = fread(buf, 1, sizeof(buf) - 1, f); fclose(f); }
+        buf[n] = 0;
+    }
+    const bool has = strstr(buf, what) != 0;
+    pthread_mutex_unlock(&mx);
+    return has;
 }
 
+bool sessionRunning() { return stateHas("state=running"); }
+
 // the session is CarPlay's (native_service's kind= line)
-bool carPlaySession() {
-    char buf[160];
-    FILE* f = fopen("/fs/ram3/nbt-aa-state", "r");
-    if (!f) return false;
-    const size_t n = fread(buf, 1, sizeof(buf) - 1, f);
-    fclose(f);
-    buf[n] = 0;
-    return strstr(buf, "kind=carplay") != 0;
-}
+bool carPlaySession() { return stateHas("kind=carplay"); }
 
 int mediaState() {   // 2 = playing, 3 = paused, 0 = unknown
     FILE* f = fopen("/fs/ram3/nbt-aa-media", "r");

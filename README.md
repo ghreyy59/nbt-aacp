@@ -34,24 +34,6 @@ A fork of [JayJay3071/nbt-android-auto](https://github.com/JayJay3071/nbt-androi
 | **Wireless Android Auto** | With a wired-to-wireless adapter on the USB port (tested: E-Boda AA30) ([docs/WIRELESS.md](docs/WIRELESS.md)) |
 | **Recovers by itself** | Unplug and replug, ignition off and on, service restarts: the session comes back without a reboot |
 
-## Requirements
-
-- **BMW with the original NBT.** CIC, NBT Evo and EntryNav are not supported.
-- **REMOTE_HMI and TERMINAL_UI turned on in the HU_NBT coding.** The CarPlay / Android Auto page runs as a TerminalUI
-  page inside iDrive's remote HMI, so without these two iDrive won't load it and nothing shows up. You can code them
-  with E-Sys or any other coding tool.
-- **A Windows laptop.** Other systems can use the Python version of the installer.
-- **An ENET cable** from the laptop to the OBD port, with the ignition on.
-  - The NBT is normally at `169.254.199.99`.
-  - Sometimes it isn't there, for example after the head unit restarted and the gateway didn't answer. In that case
-    the NBT picks another `169.254.x.x` address for itself.
-- **SSH root access to the NBT.** The stock unit doesn't allow it, so you need to unlock it once, for example with
-  FeatureInstaller and a feature code (FC), or through the debug serial port
-  ([docs/SSH-ACCESS-SERIAL.md](docs/SSH-ACCESS-SERIAL.md)).
-- **A good quality USB cable that carries data**, plugged into the NBT's own USB port.
-- **For wireless (optional):** a wired-to-wireless adapter for Android Auto ([docs/WIRELESS.md](docs/WIRELESS.md)), or
-  the bridge Radxa board for CarPlay ([docs/WIRELESS-BRIDGE.md](docs/WIRELESS-BRIDGE.md)).
-
 ## Compatibility
 
 What owners reported, as of 2026-12-12. Add yours in [Compatibility Reports](../../discussions/new?category=compatibility-reports).
@@ -99,6 +81,24 @@ What owners reported, as of 2026-12-12. Add yours in [Compatibility Reports](../
 | F34 | 2014 | – | – | ✅ Works | valinet 2026.12.09.17 | <details><summary>1</summary>✅ nickgzz · <a href="https://github.com/JayJay3071/nbt-android-auto/issues/51#issuecomment-7598004769">JayJay #51</a> (2026-12-10)</details> | Android Auto crashes when the rear camera engages. |
 | F80 | M3 (2015) | – | ✅ Works | ✅ Works | JayJay 2026.11.28 | <details><summary>1</summary>✅ gotalittlesoul · <a href="https://github.com/JayJay3071/nbt-android-auto/issues/97">JayJay #97</a> (2026-12-08)</details> |  |
 | F85 | X5 M (2016) | – | – | – | – | <details><summary>1</summary>▫️ ilhamaz · <a href="https://github.com/JayJay3071/nbt-android-auto/issues/41#issuecomment-7288357725">JayJay #41</a> (2026-11-30)</details> | Only a report about sound with the hardware decoder. |
+
+## Requirements
+
+- **BMW with the original NBT.** CIC, NBT Evo and EntryNav are not supported.
+- **REMOTE_HMI and TERMINAL_UI turned on in the HU_NBT coding.** The CarPlay / Android Auto page runs as a TerminalUI
+  page inside iDrive's remote HMI, so without these two iDrive won't load it and nothing shows up. You can code them
+  with E-Sys or any other coding tool.
+- **A Windows laptop.** Other systems can use the Python version of the installer.
+- **An ENET cable** from the laptop to the OBD port, with the ignition on.
+  - The NBT is normally at `169.254.199.99`.
+  - Sometimes it isn't there, for example after the head unit restarted and the gateway didn't answer. In that case
+    the NBT picks another `169.254.x.x` address for itself.
+- **SSH root access to the NBT.** The stock unit doesn't allow it, so you need to unlock it once, for example with
+  FeatureInstaller and a feature code (FC), or through the debug serial port
+  ([docs/SSH-ACCESS-SERIAL.md](docs/SSH-ACCESS-SERIAL.md)).
+- **A good quality USB cable that carries data**, plugged into the NBT's own USB port.
+- **For wireless (optional):** a wired-to-wireless adapter for Android Auto ([docs/WIRELESS.md](docs/WIRELESS.md)), or
+  the bridge Radxa board for CarPlay ([docs/WIRELESS-BRIDGE.md](docs/WIRELESS-BRIDGE.md)).
 
 ## Install
 

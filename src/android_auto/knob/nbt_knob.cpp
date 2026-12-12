@@ -411,24 +411,40 @@ bool g_wePaused = false;        // the last pause came from us (resume only then
 long long g_auxLeftMs = -100000; // when onSource paused on source leave (under g_auxMx)
 pthread_mutex_t g_auxMx = PTHREAD_MUTEX_INITIALIZER;
 
-// native_service's state file, read at most once per 20 ms (one main loop pass): its ~40 callers, on the main loop and
-// the MOST / controller threads, opened it 100-160 times a second, each an open + read + close on /fs/ram3
-// (native_service rewrites it about once a second)
-bool stateHas(const char* what) {
-    static pthread_mutex_t mx = PTHREAD_MUTEX_INITIALIZER;
-    static char buf[160];
-    static long long readMs = -1000;
-    pthread_mutex_lock(&mx);
+// native_service's state file, read at most once per 100 ms for all its readers: its ~40 callers, on the main loop and
+// the MOST / controller threads, opened it 100-160 times a second, each an open + read + close on /fs/ram3. What it
+// holds (state=, phone=, session=, reboot=, kind=) changes only when a session's state does; native_service rewrites
+// it every 2 s. 20 ms until 2026-12-12 (still ~40 opens a second on the emulator); nbt_cluster reads it every 250 ms,
+// nbt_decoder every 500 ms.
+pthread_mutex_t g_stateMx = PTHREAD_MUTEX_INITIALIZER;
+char g_stateBuf[160];
+long long g_stateReadMs = -1000;
+
+void stateRead() {   // under g_stateMx
     const long long now = nowMs();
-    if (now - readMs >= 20) {
-        readMs = now;
-        size_t n = 0;
-        if (FILE* f = fopen("/fs/ram3/nbt-aa-state", "r")) { n = fread(buf, 1, sizeof(buf) - 1, f); fclose(f); }
-        buf[n] = 0;
+    if (now - g_stateReadMs < 100) return;
+    g_stateReadMs = now;
+    size_t n = 0;
+    if (FILE* f = fopen("/fs/ram3/nbt-aa-state", "r")) {
+        n = fread(g_stateBuf, 1, sizeof(g_stateBuf) - 1, f);
+        fclose(f);
     }
-    const bool has = strstr(buf, what) != 0;
-    pthread_mutex_unlock(&mx);
+    g_stateBuf[n] = 0;
+}
+
+bool stateHas(const char* what) {
+    pthread_mutex_lock(&g_stateMx);
+    stateRead();
+    const bool has = strstr(g_stateBuf, what) != 0;
+    pthread_mutex_unlock(&g_stateMx);
     return has;
+}
+
+void stateText(char* out, size_t size) {   // the whole file, as stateHas sees it
+    pthread_mutex_lock(&g_stateMx);
+    stateRead();
+    snprintf(out, size, "%s", g_stateBuf);
+    pthread_mutex_unlock(&g_stateMx);
 }
 
 bool sessionRunning() { return stateHas("state=running"); }
@@ -2663,21 +2679,24 @@ void favouritesIfNeeded(nbt::most::Client& most) {
     if (now < g_favNextCheck) return;
     g_favNextCheck = now + 200;                     // native_service writes "running" as soon as a session starts
     char buf[160];
-    FILE* f = fopen("/fs/ram3/nbt-aa-state", "r");
-    if (!f) return;
-    const size_t n = fread(buf, 1, sizeof(buf) - 1, f);
-    fclose(f);
-    buf[n] = 0;
+    stateText(buf, sizeof(buf));
     if (!strstr(buf, "state=running")) return;
     const char* sp = strstr(buf, "session=");
     const unsigned session = sp ? (unsigned)strtoul(sp + 8, 0, 10) : 0;
+    static bool taken = false;   // this nbt_knob took session takenNo already (only it writes kSessionDone)
+    static unsigned takenNo = 0;
+    if (taken && takenNo == session) return;
     {
         char d[16] = {0};
         if (FILE* df = fopen(kSessionDone, "r")) {
             if (!fgets(d, sizeof(d), df)) d[0] = 0;
             fclose(df);
         }
-        if (d[0] && (unsigned)strtoul(d, 0, 10) == session) return;   // this session was taken already
+        if (d[0] && (unsigned)strtoul(d, 0, 10) == session) {   // this session was taken already
+            taken = true;
+            takenNo = session;
+            return;
+        }
     }
     pthread_mutex_lock(&g_backMx);
     const uint16_t dst = g_hmiDev, src = g_hmiSrc;
@@ -2710,6 +2729,8 @@ void favouritesIfNeeded(nbt::most::Client& most) {
         }
     }
     if (FILE* df = fopen(kSessionDone, "w")) { fprintf(df, "%u\n", session); fclose(df); }
+    taken = true;
+    takenNo = session;
     const bool firstThisBoot = access(kFavDone, F_OK) != 0;
     if (FILE* m = fopen(kFavDone, "w")) fclose(m);
     const int mode = openMode();

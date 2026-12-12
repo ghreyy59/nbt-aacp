@@ -132,13 +132,6 @@ What owners reported, as of 2026-12-12. Add yours in [Compatibility Reports](../
 
 **Removing:** click **Uninstall** in the installer, then restart the head unit.
 
-The installer only writes to its own two folders, checks every file it copies and never saves your password. It keeps
-two versions side by side, slot A and slot B, so a new version never overwrites the one you're running. You can switch
-between them on the About page (OPTION on the CarPlay / Android Auto page, then Settings > About); the other version
-starts after a reboot. If a new version crashes before it has run for 2 minutes, it's skipped from then on and the
-other one starts instead. If iDrive doesn't come up properly, a USB stick with a `disable_aacp.txt` file on it switches
-the whole thing off ([details](installer/README.md#slots-and-the-usb-stick)).
-
 ## Known limitations
 
 - Off-the-shelf wired-to-wireless CarPlay adapters do not work: they need a USB role switch the NBT cannot do

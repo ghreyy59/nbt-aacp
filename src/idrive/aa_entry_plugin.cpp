@@ -1025,7 +1025,9 @@ public:
         if(!g_pdcActive)unlink(kHidden);
         plog(why,running?1:0);
     }
-    // HMI thread, every 500 ms while one of our pages has the focus: status text, the settings' models
+    // HMI thread, every 500 ms while one of our pages has the focus: status text, the settings' models. Those only while
+    // a menu page has the focus (its focus refreshes them all, menuFocusBit): none is on the hold state, and with the
+    // picture on screen they cost about 30 file look-ups every 500 ms on this thread (emulator 2026-12-12)
     void run() {
         if(stopping||!app){polling=false;return;}
         if(!holdFocused()&&!menuMask){polling=false;return;}
@@ -1035,7 +1037,7 @@ public:
             shownText=text;
         }
         showStep(text);
-        showModels(false);
+        if(menuMask)showModels(false);
         app->post(this,500);
     }
     void startPolling(unsigned delay) { if(!polling&&!stopping){polling=true;app->post(this,delay);} }

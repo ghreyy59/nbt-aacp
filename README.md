@@ -98,7 +98,8 @@ What owners reported, as of 2026-12-12. Add yours in [Compatibility Reports](../
   ([docs/SSH-ACCESS-SERIAL.md](docs/SSH-ACCESS-SERIAL.md)).
 - **A good quality USB cable that carries data**, plugged into the NBT's own USB port.
 - **For wireless (optional):** a wired-to-wireless adapter for Android Auto ([docs/WIRELESS.md](docs/WIRELESS.md)), or
-  the bridge Radxa board for CarPlay ([docs/WIRELESS-BRIDGE.md](docs/WIRELESS-BRIDGE.md)).
+  a bridge board for CarPlay: the Radxa ZERO 3W ([docs/WIRELESS-BRIDGE.md](docs/WIRELESS-BRIDGE.md)) or a Raspberry Pi
+  3 A+ ([setup](https://github.com/valinet/nbt-aacp/blob/kammelleon/nbt-carplay/tools/wireless-bridge/raspberry-pi-3a-plus/README.md)).
 
 ## Install
 
